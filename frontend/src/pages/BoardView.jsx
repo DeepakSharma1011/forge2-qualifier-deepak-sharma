@@ -37,10 +37,25 @@ export default function BoardView() {
         tagsApi.getAll(boardId),
         membersApi.getAll(boardId),
       ]);
-      setBoard(boardRes.data.data || boardRes.data);
-      setLists(listsRes.data.data || listsRes.data);
-      setTags(tagsRes.data.data || tagsRes.data);
-      setMembers(membersRes.data.data || membersRes.data);
+      const boardData = boardRes.data.data || boardRes.data;
+      const listsData = listsRes.data.data || listsRes.data;
+      const tagsData = tagsRes.data.data || tagsRes.data;
+      const membersData = membersRes.data.data || membersRes.data;
+
+      // Normalize cards: ensure tag_ids and member_ids are mapped to tags/members
+      const normalizedLists = (Array.isArray(listsData) ? listsData : []).map((list) => ({
+        ...list,
+        cards: (list.cards || []).map((card) => ({
+          ...card,
+          tags: card.tag_ids || card.tags || [],
+          members: card.member_ids || card.members || [],
+        })),
+      }));
+
+      setBoard(boardData);
+      setLists(normalizedLists);
+      setTags(Array.isArray(tagsData) ? tagsData : []);
+      setMembers(Array.isArray(membersData) ? membersData : []);
     } catch (err) {
       console.error('Failed to fetch board:', err);
     } finally {
@@ -62,7 +77,7 @@ export default function BoardView() {
         position: lists.length,
       });
       const created = res.data.data || res.data;
-      setLists([...lists, { ...created, cards: [] }]);
+      setLists([...lists, { ...created, cards: created.cards || [] }]);
       setNewListName('');
       setShowAddList(false);
     } catch (err) {
@@ -98,7 +113,12 @@ export default function BoardView() {
         title,
         position: (list.cards || []).length,
       });
-      const created = res.data.data || res.data;
+      const raw = res.data.data || res.data;
+      const created = {
+        ...raw,
+        tags: raw.tag_ids || raw.tags || [],
+        members: raw.member_ids || raw.members || [],
+      };
       setLists(
         lists.map((l) =>
           l.id === listId ? { ...l, cards: [...(l.cards || []), created] } : l
@@ -112,7 +132,12 @@ export default function BoardView() {
   async function handleUpdateCard(cardId, data) {
     try {
       const res = await cardsApi.update(cardId, data);
-      const updated = res.data.data || res.data;
+      const raw = res.data.data || res.data;
+      const updated = {
+        ...raw,
+        tags: raw.tag_ids || raw.tags || [],
+        members: raw.member_ids || raw.members || [],
+      };
       setLists(
         lists.map((l) => ({
           ...l,
@@ -159,21 +184,19 @@ export default function BoardView() {
 
     if (!over || active.id === over.id) return;
 
-    const activeCard = findCardById(active.id);
-    if (!activeCard) return;
+    const draggedCard = findCardById(active.id);
+    if (!draggedCard) return;
 
     const sourceListId = findListIdByCardId(active.id);
     let targetListId = null;
     let targetPosition = 0;
 
-    // Check if dropping on a list or a card
     const overCard = findCardById(over.id);
     if (overCard) {
       targetListId = findListIdByCardId(over.id);
       const targetList = lists.find((l) => l.id === targetListId);
       targetPosition = (targetList?.cards || []).findIndex((c) => c.id === over.id);
     } else {
-      // Dropping on a list directly
       targetListId = over.id;
       const targetList = lists.find((l) => l.id === over.id);
       targetPosition = (targetList?.cards || []).length;
@@ -192,7 +215,7 @@ export default function BoardView() {
     const updatedLists = newLists.map((l) => {
       if (l.id === targetListId) {
         const cards = [...(l.cards || [])];
-        cards.splice(targetPosition, 0, activeCard);
+        cards.splice(targetPosition, 0, draggedCard);
         return { ...l, cards };
       }
       return l;
@@ -200,7 +223,6 @@ export default function BoardView() {
 
     setLists(updatedLists);
 
-    // API call
     try {
       await cardsApi.move(active.id, {
         list_id: targetListId,
@@ -208,7 +230,7 @@ export default function BoardView() {
       });
     } catch (err) {
       console.error('Failed to move card:', err);
-      fetchBoard(); // Revert on error
+      fetchBoard();
     }
   }
 
@@ -240,21 +262,16 @@ export default function BoardView() {
       <div className="empty-state">
         <div className="empty-state__icon">❌</div>
         <h2 className="empty-state__title">Board not found</h2>
-        <button className="btn btn-primary" onClick={() => navigate('/')}>
-          Go Back
-        </button>
+        <button className="btn btn-primary" onClick={() => navigate('/')}>Go Back</button>
       </div>
     );
   }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-      {/* Board Header */}
       <div className="board-header">
         <div className="board-header__left">
-          <button className="board-header__back" onClick={() => navigate('/')}>
-            ←
-          </button>
+          <button className="board-header__back" onClick={() => navigate('/')}>←</button>
           <h1 className="board-header__title">{board.name}</h1>
         </div>
         <div className="board-header__right">
@@ -267,7 +284,6 @@ export default function BoardView() {
         </div>
       </div>
 
-      {/* Kanban Board */}
       <DndContext
         sensors={sensors}
         collisionDetection={closestCorners}
@@ -293,7 +309,6 @@ export default function BoardView() {
             </SortableContext>
           ))}
 
-          {/* Add List */}
           {showAddList ? (
             <div className="list-column" style={{ padding: 'var(--space-4)' }}>
               <form onSubmit={handleAddList}>
@@ -305,38 +320,24 @@ export default function BoardView() {
                   autoFocus
                 />
                 <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
-                  <button type="submit" className="btn btn-primary btn-sm">
-                    Add
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      setShowAddList(false);
-                      setNewListName('');
-                    }}
-                  >
+                  <button type="submit" className="btn btn-primary btn-sm">Add</button>
+                  <button type="button" className="btn btn-ghost btn-sm"
+                    onClick={() => { setShowAddList(false); setNewListName(''); }}>
                     Cancel
                   </button>
                 </div>
               </form>
             </div>
           ) : (
-            <div className="list-column__new" onClick={() => setShowAddList(true)}>
-              + Add List
-            </div>
+            <div className="list-column__new" onClick={() => setShowAddList(true)}>+ Add List</div>
           )}
         </div>
 
-        {/* Drag overlay */}
         <DragOverlay>
-          {activeCard ? (
-            <KanbanCard card={activeCard} tags={tags} members={members} isDragOverlay />
-          ) : null}
+          {activeCard ? <KanbanCard card={activeCard} tags={tags} members={members} isDragOverlay /> : null}
         </DragOverlay>
       </DndContext>
 
-      {/* Card detail modal */}
       {selectedCard && (
         <CardModal
           card={selectedCard}
@@ -351,24 +352,12 @@ export default function BoardView() {
         />
       )}
 
-      {/* Tag Manager */}
       {showTagManager && (
-        <TagManager
-          boardId={boardId}
-          tags={tags}
-          onTagsChange={setTags}
-          onClose={() => setShowTagManager(false)}
-        />
+        <TagManager boardId={boardId} tags={tags} onTagsChange={setTags} onClose={() => setShowTagManager(false)} />
       )}
 
-      {/* Member Manager */}
       {showMemberManager && (
-        <MemberManager
-          boardId={boardId}
-          members={members}
-          onMembersChange={setMembers}
-          onClose={() => setShowMemberManager(false)}
-        />
+        <MemberManager boardId={boardId} members={members} onMembersChange={setMembers} onClose={() => setShowMemberManager(false)} />
       )}
     </div>
   );

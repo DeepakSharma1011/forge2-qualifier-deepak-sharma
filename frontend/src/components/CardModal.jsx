@@ -1,14 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 export default function CardModal({ card, lists, tags, members, onUpdate, onDelete, onClose, onRefresh }) {
   const [title, setTitle] = useState(card.title || '');
   const [description, setDescription] = useState(card.description || '');
   const [dueDate, setDueDate] = useState(card.due_date ? card.due_date.substring(0, 10) : '');
-  const [listId, setListId] = useState(card.list_id || lists[0]?.id);
-  const [cardTags, setCardTags] = useState(card.tags || []);
-  const [cardMembers, setCardMembers] = useState(card.members || []);
-
-  const currentList = lists.find((l) => l.id === listId);
+  const [listId, setListId] = useState(card.board_list_id || card.list_id || '');
+  const [cardTags, setCardTags] = useState(Array.isArray(card.tags) ? card.tags : []);
+  const [cardMembers, setCardMembers] = useState(Array.isArray(card.members) ? card.members : []);
 
   async function handleSave(e) {
     e.preventDefault();
@@ -16,12 +14,11 @@ export default function CardModal({ card, lists, tags, members, onUpdate, onDele
       title,
       description,
       due_date: dueDate || null,
-      list_id: listId,
+      list_id: parseInt(listId),
       tags: cardTags,
       members: cardMembers,
     });
     onClose();
-    // Refresh to get any backend updates
     onRefresh();
   }
 
@@ -56,27 +53,18 @@ export default function CardModal({ card, lists, tags, members, onUpdate, onDele
           <h2 className="modal-title">Edit Card</h2>
           <button className="btn btn-ghost btn-icon" onClick={onClose}>✕</button>
         </div>
-        
+
         <form onSubmit={handleSave}>
           <div className="modal-body">
             <div className="form-group">
               <label className="form-label">Title</label>
-              <input
-                className="input"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                autoFocus
-              />
+              <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-4)' }}>
               <div className="form-group">
                 <label className="form-label">Status (List)</label>
-                <select
-                  className="select"
-                  value={listId}
-                  onChange={(e) => setListId(e.target.value)}
-                >
+                <select className="select" value={listId} onChange={(e) => setListId(e.target.value)}>
                   {lists.map((l) => (
                     <option key={l.id} value={l.id}>{l.name}</option>
                   ))}
@@ -106,13 +94,13 @@ export default function CardModal({ card, lists, tags, members, onUpdate, onDele
               />
             </div>
 
-            {/* Tags section */}
+            {/* Tags */}
             <div className="form-group">
               <label className="form-label">Tags</label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
                 {tags.length === 0 ? (
                   <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--text-tertiary)' }}>
-                    No tags available on this board.
+                    No tags available. Create tags from the board header.
                   </span>
                 ) : (
                   tags.map((tag, i) => {
@@ -121,7 +109,7 @@ export default function CardModal({ card, lists, tags, members, onUpdate, onDele
                     return (
                       <span
                         key={tag.id}
-                        className={`tag tag-${color} ${isSelected ? '' : 'tag-removable'}`}
+                        className={`tag tag-${color}`}
                         style={{
                           opacity: isSelected ? 1 : 0.5,
                           border: isSelected ? '1px solid currentColor' : '1px solid transparent',
@@ -137,13 +125,13 @@ export default function CardModal({ card, lists, tags, members, onUpdate, onDele
               </div>
             </div>
 
-            {/* Members section */}
+            {/* Members */}
             <div className="form-group">
               <label className="form-label">Assignees</label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
                 {members.length === 0 ? (
                   <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--text-tertiary)' }}>
-                    No members added to this board.
+                    No members added. Add members from the board header.
                   </span>
                 ) : (
                   members.map((member) => {
@@ -152,22 +140,17 @@ export default function CardModal({ card, lists, tags, members, onUpdate, onDele
                       <div
                         key={member.id}
                         style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 'var(--space-2)',
+                          display: 'flex', alignItems: 'center', gap: 'var(--space-2)',
                           padding: 'var(--space-1) var(--space-2)',
                           borderRadius: 'var(--radius-sm)',
                           background: isSelected ? 'rgba(124, 58, 237, 0.15)' : 'var(--bg-glass)',
                           border: isSelected ? '1px solid var(--border-accent)' : '1px solid var(--border-subtle)',
-                          cursor: 'pointer',
-                          fontSize: 'var(--font-size-sm)'
+                          cursor: 'pointer', fontSize: 'var(--font-size-sm)'
                         }}
                         onClick={() => toggleMember(member.id)}
                       >
-                        <div
-                          className="avatar avatar-sm"
-                          style={{ background: isSelected ? 'var(--accent-violet)' : 'var(--bg-tertiary)' }}
-                        >
+                        <div className="avatar avatar-sm"
+                          style={{ background: isSelected ? 'var(--accent-violet)' : 'var(--bg-tertiary)' }}>
                           {member.name.charAt(0).toUpperCase()}
                         </div>
                         {member.name}
@@ -178,18 +161,12 @@ export default function CardModal({ card, lists, tags, members, onUpdate, onDele
               </div>
             </div>
           </div>
-          
+
           <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
-            <button type="button" className="btn btn-danger" onClick={handleDelete}>
-              Delete Card
-            </button>
+            <button type="button" className="btn btn-danger" onClick={handleDelete}>Delete Card</button>
             <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-              <button type="button" className="btn btn-secondary" onClick={onClose}>
-                Cancel
-              </button>
-              <button type="submit" className="btn btn-primary">
-                Save Changes
-              </button>
+              <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
+              <button type="submit" className="btn btn-primary">Save Changes</button>
             </div>
           </div>
         </form>
