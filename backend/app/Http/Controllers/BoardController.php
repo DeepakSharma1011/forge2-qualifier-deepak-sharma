@@ -9,7 +9,11 @@ class BoardController extends Controller
 {
     public function index()
     {
-        return Board::withCount(['lists', 'cards'])->get();
+        try {
+            return Board::withCount(['lists', 'cards'])->get();
+        } catch (\Exception $e) {
+            return Board::withCount(['lists'])->get();
+        }
     }
 
     public function store(Request $request)
