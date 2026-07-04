@@ -2,64 +2,42 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Board;
 use App\Models\BoardList;
 use Illuminate\Http\Request;
 
 class BoardListController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(Board $board)
     {
-        //
+        return $board->lists()->with('cards')->get();
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function store(Request $request, Board $board)
     {
-        //
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'position' => 'required|integer',
+        ]);
+        
+        $list = $board->lists()->create($validated);
+        $list->load('cards');
+        return response()->json($list, 201);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function update(Request $request, BoardList $list)
     {
-        //
+        $validated = $request->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'position' => 'sometimes|required|integer',
+        ]);
+        $list->update($validated);
+        return $list;
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(BoardList $boardList)
+    public function destroy(BoardList $list)
     {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(BoardList $boardList)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, BoardList $boardList)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(BoardList $boardList)
-    {
-        //
+        $list->delete();
+        return response()->json(null, 204);
     }
 }
