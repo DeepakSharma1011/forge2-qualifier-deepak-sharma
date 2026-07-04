@@ -25,7 +25,7 @@ export default function BoardsPage() {
   }
 
   async function handleCreate(e) {
-    e.preventDefault();
+    if (e) e.preventDefault();
     if (!newBoard.name.trim()) return;
     try {
       const res = await boardsApi.create(newBoard);
@@ -35,6 +35,7 @@ export default function BoardsPage() {
       setShowCreate(false);
     } catch (err) {
       console.error('Failed to create board:', err);
+      alert('Failed to create board. Please check console or ensure backend is running.');
     }
   }
 
@@ -136,7 +137,7 @@ export default function BoardsPage() {
                 <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary">Create Board</button>
+                <button type="submit" className="btn btn-primary" onClick={handleCreate}>Create Board</button>
               </div>
             </form>
           </div>
